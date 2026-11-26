@@ -4,144 +4,267 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Degree Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
   :root {
-    --bg: #f6f5f2; --card: #ffffff; --ink: #1d1d1f; --muted: #6b6b70; --line: #e4e2dc;
-    --done: #1f7a4d; --done-bg: #e3f3ea; --prog: #9a6b00; --prog-bg: #fbf0d6;
-    --need: #b3261e; --need-bg: #fbe5e3; --accent: #c8a200;
+    /* Status colors taken from the myUMBC Degree Donut */
+    --completed: #538200; --registered: #7fb135; --planned: #6ecbdb; --unplanned: #c6cace;
+    --gold: #fdb515; --black: #000;
+    --bg: #f4f5f6; --card: #fff; --ink: rgba(0,0,0,.87); --muted: rgba(0,0,0,.6); --line: #e3e5e8;
+    --chip: #f0f1f3; --slice-stroke: #fff;
   }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #141416; --card: #1e1e21; --ink: #ececee; --muted: #9a9aa1; --line: #2e2e33;
-      --done: #5fcf92; --done-bg: #183326; --prog: #f0c454; --prog-bg: #3a2f12; --need: #ff8a80; --need-bg: #3d1d1b; }
+    :root { --bg: #111213; --card: #1c1d1f; --ink: rgba(255,255,255,.92); --muted: rgba(255,255,255,.6);
+      --line: #2d2f33; --chip: #26282b; --unplanned: #5b6066; --slice-stroke: #1c1d1f; }
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 -apple-system, system-ui, "Segoe UI", sans-serif; }
-  header { background: var(--card); border-bottom: 1px solid var(--line); padding: 24px 16px; }
-  .wrap { max-width: 1100px; margin: 0 auto; padding: 0 16px; }
-  h1 { margin: 0 0 4px; font-size: 26px; }
-  .sub { color: var(--muted); }
-  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 20px 0 0; }
-  .stat { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
-  .stat b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 Inter, system-ui, -apple-system, sans-serif; }
+  .topbar { background: var(--black); color: #fff; border-bottom: 4px solid var(--gold); }
+  .topbar .wrap { display: flex; align-items: center; gap: 12px; padding-top: 14px; padding-bottom: 14px; }
+  .logo { font-weight: 800; letter-spacing: .02em; }
+  .logo b { color: var(--gold); }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+  h1 { font-size: 28px; margin: 28px 0 4px; font-weight: 800; }
+  h2 { font-size: 22px; margin: 0; font-weight: 700; }
+  .muted { color: var(--muted); }
+  .programs { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 24px; }
+  .prog { padding: 6px 12px; border-radius: 99px; background: var(--card); border: 1px solid var(--line); font-size: 14px; }
+  .prog b { font-weight: 600; }
+
+  /* Overall progress */
+  .hero { display: grid; grid-template-columns: 300px 1fr; gap: 32px; padding: 28px; align-items: center; }
+  .donut { position: relative; width: 260px; height: 260px; margin: 0 auto; }
+  .donut svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .donut circle { fill: none; stroke-width: 18; }
+  .donut .center { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+  .donut .center b { font-size: 52px; font-weight: 800; line-height: 1; }
+  .legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 20px 0 8px; }
+  .legend div { display: flex; gap: 10px; align-items: center; }
+  .bubble { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(0,0,0,.6); flex-shrink: 0; }
+  .legend strong { display: block; font-size: 22px; line-height: 1.1; }
+  .legend span { font-size: 13px; color: var(--muted); }
+  .bars { margin-top: 20px; display: grid; gap: 12px; }
+  .bar-row { display: grid; grid-template-columns: 200px 1fr 44px; gap: 12px; align-items: center; font-size: 14px; }
+  .stack { display: flex; height: 10px; border-radius: 99px; overflow: hidden; background: var(--unplanned); }
+  .stack i { display: block; height: 100%; }
+
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 16px 0; }
+  .stat { padding: 16px; }
+  .stat b { display: block; font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; }
   .stat span { color: var(--muted); font-size: 13px; }
-  .bar { height: 10px; background: var(--line); border-radius: 99px; overflow: hidden; margin-top: 16px; }
-  .bar > i { display: block; height: 100%; background: var(--done); }
-  nav { display: flex; gap: 8px; margin: 20px 0; flex-wrap: wrap; }
-  nav button { border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 8px 14px; border-radius: 99px; cursor: pointer; font: inherit; }
-  nav button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-  input[type=search] { flex: 1; min-width: 180px; padding: 8px 14px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; }
-  .block { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 16px; overflow: hidden; }
-  .block-h { padding: 14px 16px; display: flex; justify-content: space-between; gap: 12px; align-items: center; border-bottom: 1px solid var(--line); cursor: pointer; }
-  .block-h h2 { margin: 0; font-size: 17px; }
-  .mini { width: 120px; height: 6px; background: var(--line); border-radius: 99px; overflow: hidden; flex-shrink: 0; }
-  .mini > i { display: block; height: 100%; background: var(--done); }
-  .rule { padding: 12px 16px; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 110px 1fr; gap: 12px; }
-  .rule:last-child { border-bottom: 0; }
-  .pill { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 99px; height: fit-content; text-align: center; }
-  .complete { color: var(--done); background: var(--done-bg); }
-  .in-progress { color: var(--prog); background: var(--prog-bg); }
-  .needed { color: var(--need); background: var(--need-bg); }
-  .label { font-weight: 600; }
-  .courses { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 6px; }
-  .course { border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; font-size: 13px; }
-  .course small { color: var(--muted); }
-  .note { color: var(--muted); font-size: 13px; margin-top: 4px; }
-  table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
-  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); font-size: 14px; }
-  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  .stat.c b { color: var(--completed); } .stat.r b { color: var(--registered); }
+
+  /* Controls */
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 28px 0 12px; }
+  .tab { border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 8px 14px; border-radius: 99px; cursor: pointer; font: inherit; font-weight: 500; display: inline-flex; align-items: center; gap: 8px; }
+  .tab .bubble { width: 12px; height: 12px; }
+  .tab.on { background: var(--black); color: #fff; border-color: var(--black); }
+  @media (prefers-color-scheme: dark) { .tab.on { background: var(--gold); color: #000; border-color: var(--gold); } }
+  .tab .n { font-size: 12px; opacity: .7; }
+  select, input[type=search] { font: inherit; padding: 8px 14px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+  input[type=search] { flex: 1; min-width: 200px; }
+
+  /* Requirement cards */
+  .section-title { display: flex; align-items: baseline; gap: 10px; margin: 24px 0 8px; }
+  .reqs { overflow: hidden; }
+  .req { border-bottom: 1px solid var(--line); }
+  .req:last-child { border-bottom: 0; }
+  .req-h { width: 100%; display: flex; align-items: center; gap: 16px; padding: 14px 16px; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .req-h:hover { background: var(--chip); }
+  .mini { width: 40px; height: 40px; flex-shrink: 0; }
+  .pie-chart__slice { stroke: var(--slice-stroke); stroke-width: .03; }
+  .pie-chart__slice--completed { fill: var(--completed); } .pie-chart__slice--registered { fill: var(--registered); }
+  .pie-chart__slice--planned { fill: var(--planned); } .pie-chart__slice--unplanned { fill: var(--unplanned); }
+  .req-h .prog-name { font-size: 12px; color: var(--muted); }
+  .req-h .title { font-weight: 700; }
+  .req-h .status { font-size: 14px; color: var(--muted); }
+  .chev { margin-left: auto; transition: transform .2s; color: var(--muted); }
+  .req.open .chev { transform: rotate(180deg); }
+  .req-b { display: none; padding: 0 16px 20px 72px; font-size: 14px; }
+  .req.open .req-b { display: block; }
+  .desc { white-space: pre-line; color: var(--muted); }
+  .label { font-weight: 700; margin: 14px 0 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { background: var(--chip); border-radius: 6px; padding: 2px 8px; font-size: 13px; font-weight: 500; }
+  .more { background: none; border: 0; color: var(--completed); font: inherit; font-weight: 600; cursor: pointer; padding: 4px 0; }
+  .crs { border-left: 4px solid var(--registered); border-radius: 4px 0 0 4px; padding-left: 10px; }
+  .crs.Completed { border-color: var(--completed); }
+  .crs-row { display: grid; grid-template-columns: 110px 110px 40px 1fr; gap: 8px; padding: 2px 0; }
+
+  /* Course table */
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 14px; vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  .pill { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; }
+  .pill .bubble { width: 10px; height: 10px; }
+  .term-h td { background: var(--chip); font-weight: 700; }
   .table-wrap { overflow-x: auto; }
-  .empty { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 24px; }
-  code, pre { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 2px 6px; }
-  pre { padding: 12px; white-space: pre-wrap; max-height: 70vh; overflow: auto; }
-  .hidden { display: none; }
-  @media (max-width: 600px) { .rule { grid-template-columns: 1fr; } .mini { width: 70px; } }
+  .empty { padding: 32px; text-align: center; }
+  footer { margin: 40px 0; font-size: 12px; }
+  code { background: var(--chip); padding: 2px 6px; border-radius: 4px; }
+
+  @media (max-width: 760px) {
+    .hero { grid-template-columns: 1fr; padding: 20px; }
+    .donut { width: 220px; height: 220px; }
+    .bar-row { grid-template-columns: 1fr 44px; } .bar-row .stack { grid-column: 1 / -1; grid-row: 2; }
+    .req-b { padding-left: 16px; }
+    .crs-row { grid-template-columns: 90px 90px 30px 1fr; }
+  }
 </style>
 </head>
 <body>
-<header><div class="wrap" id="head"><h1>Degree Tracker</h1><div class="sub">Loading…</div></div></header>
-<main class="wrap" id="main"></main>
+<div class="topbar"><div class="wrap"><span class="logo">UMBC <b>Degree Tracker</b></span><span class="muted" style="color:#bbb;margin-left:auto;font-size:13px" id="updated"></span></div></div>
+<main class="wrap" id="app"><p class="muted" style="margin-top:32px">Loading…</p></main>
 
 <script>
-const $ = (s) => document.querySelector(s);
+const COLORS = ['completed', 'registered', 'planned', 'unplanned'];
+const LABEL = { completed: 'Completed', registered: 'Registered', planned: 'Planned', unplanned: 'Still needed' };
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-let D, view = 'remaining', q = '';
+const bubble = (k) => `<span class="bubble" style="background:var(--${k})"></span>`;
+const termKey = (t) => { const [s, y] = (t || '').split(' '); return (+y || 0) * 10 + ({ Winter: 1, Spring: 2, Summer: 3, Fall: 4 }[s] || 0); };
+let D, view = 'unplanned', prog = 'all', q = '', qRaw = '';
+const open = new Set(), expanded = new Set();
 
-fetch('/api/data').then((r) => r.json()).then((d) => { D = d; render(); });
+fetch('/api/data').then((r) => r.json()).then((d) => { D = d; prepare(); render(); });
 
-function courseChip(c, showGrade) {
-  const meta = [c.credits && `${c.credits} cr`, showGrade && c.grade, c.term].filter(Boolean).join(' · ');
-  return `<span class="course" title="${esc(c.title)}"><b>${esc(c.code)}</b>${c.title ? ' ' + esc(c.title) : ''}${meta ? ` <small>${esc(meta)}</small>` : ''}</span>`;
+function prepare() {
+  if (D.empty) return;
+  D.reqs = [];
+  for (const s of D.sections) for (const r of s.requirements) D.reqs.push({ ...r, kind: s.name.toLowerCase(), id: D.reqs.length });
+  // Unique courses, with the requirements each one counts toward
+  const map = new Map();
+  for (const r of D.reqs) for (const c of r.courses) {
+    const e = map.get(c.code) || { ...c, counts: [] };
+    if (!e.counts.includes(r.title)) e.counts.push(r.title);
+    map.set(c.code, e);
+  }
+  D.courses = [...map.values()].sort((a, b) => termKey(a.term) - termKey(b.term) || a.code.localeCompare(b.code));
+  const m = [...(D.programsRaw || '').matchAll(/([A-Z][A-Za-z ,&]+? - [A-Z]{2,4})\s*(Major|Minor|Certificate)(?:\s*([A-Z][A-Za-z.' ]+?)\s*Advisor)?/g)];
+  D.majors = m.map((x) => ({ name: x[1].trim(), type: x[2], advisor: x[3] }));
+  D.programs = [...new Set(D.reqs.map((r) => r.program))];
+}
+
+function miniDonut(r) {
+  if (!r.slices?.length) return `<svg class="mini" viewBox="-1 -1 2 2"><circle r="1" class="pie-chart__slice pie-chart__slice--${r.kind}"/><circle r=".5" fill="var(--card)"/></svg>`;
+  return `<svg class="mini" viewBox="-1 -1 2 2" role="img" aria-label="${r.percent}% on track">${r.slices.map((s) =>
+    `<path class="pie-chart__slice pie-chart__slice--${esc(s.kind)}" fill-rule="evenodd" d="${esc(s.d)}"><title>${esc(LABEL[s.kind] || s.kind)}</title></path>`).join('')}</svg>`;
+}
+
+function bigDonut() {
+  const r = 52, C = 2 * Math.PI * r; let off = 0;
+  const arcs = COLORS.map((k) => {
+    const v = D.legend[k] || 0; if (!v) return '';
+    const len = (v / 100) * C, s = `<circle cx="60" cy="60" r="${r}" stroke="var(--${k})" stroke-dasharray="${len} ${C - len}" stroke-dashoffset="${-off}"><title>${LABEL[k]}: ${v}%</title></circle>`;
+    off += len; return s;
+  }).join('');
+  return `<div class="donut"><svg viewBox="0 0 120 120">${arcs}</svg><div class="center"><b>${D.onTrack}%</b><span class="muted">on track</span></div></div>`;
+}
+
+function programBars() {
+  return D.programs.map((p) => {
+    const rs = D.reqs.filter((r) => r.program === p), n = rs.length;
+    const c = rs.filter((r) => r.kind === 'completed').length, g = rs.filter((r) => r.kind === 'registered').length, pl = rs.filter((r) => r.kind === 'planned').length;
+    return `<div class="bar-row"><span><b style="font-weight:600">${esc(p)}</b> <span class="muted">· ${c + g}/${n} met</span></span>
+      <div class="stack" title="${c} completed, ${g} registered, ${n - c - g - pl} still needed">
+        <i style="width:${c / n * 100}%;background:var(--completed)"></i><i style="width:${g / n * 100}%;background:var(--registered)"></i><i style="width:${pl / n * 100}%;background:var(--planned)"></i></div>
+      <span class="muted" style="text-align:right">${Math.round((c + g) / n * 100)}%</span></div>`;
+  }).join('');
+}
+
+function reqCard(r) {
+  const avail = r.available || [], showAll = expanded.has(r.id), LIM = 30;
+  return `<div class="req ${open.has(r.id) ? 'open' : ''}" data-id="${r.id}">
+    <button class="req-h" aria-expanded="${open.has(r.id)}">${miniDonut(r)}
+      <div><div class="prog-name">${esc(r.program)}</div><div class="title">${esc(r.title)}</div>${r.status ? `<div class="status">${esc(r.status)}</div>` : ''}</div>
+      <svg class="chev" width="24" height="24" viewBox="0 0 24 24"><path fill="currentColor" d="M7.41 8.58 12 13.17 16.59 8.58 18 10 12 16 6 10z"/></svg></button>
+    <div class="req-b">
+      ${r.description ? `<div class="desc">${esc(r.description)}</div>` : ''}
+      ${avail.length ? `<div class="label">Courses available (${avail.length})</div><div class="chips">${(showAll ? avail : avail.slice(0, LIM)).map((c) => `<span class="chip">${esc(c)}</span>`).join('')}</div>
+        ${avail.length > LIM ? `<button class="more" data-more="${r.id}">${showAll ? 'Show fewer' : `Show all ${avail.length}`}</button>` : ''}` : ''}
+      ${r.courses.length ? `<div class="label">Courses</div>${['Completed', 'Registered'].map((st) => {
+        const cs = r.courses.filter((c) => c.status === st); if (!cs.length) return '';
+        return `<div class="crs ${st}" style="margin-bottom:8px">${cs.map((c) => `<div class="crs-row"><b>${esc(c.code)}</b><span>${esc(c.status)}</span><span>${esc(c.grade)}</span><span class="muted">${esc(c.term)}</span></div>`).join('')}</div>`;
+      }).join('')}` : ''}
+    </div></div>`;
 }
 
 function render() {
-  if (D.mode === 'empty' || D.mode === 'error') {
-    $('#head').innerHTML = '<h1>Degree Tracker</h1><div class="sub">No Degree Works data yet</div>';
-    $('#main').innerHTML = `<div class="empty" style="margin-top:20px"><p>Run this in the project folder, log in, and open Degree Works:</p>
-      <p><code>npm run fetch</code></p><p>Then restart with <code>npm start</code> and refresh this page.</p>
-      ${D.error ? `<p class="note">Error: ${esc(D.error)}</p>` : ''}</div>`;
-    return;
-  }
-  if (D.mode === 'snapshot') {
-    $('#head').innerHTML = '<h1>Degree Tracker</h1><div class="sub">Text snapshot (structured data wasn\'t captured)</div>';
-    $('#main').innerHTML = `<pre style="margin-top:20px">${esc(D.text)}</pre>`;
-    return;
-  }
+  const app = document.getElementById('app');
+  if (D.empty) { app.innerHTML = `<div class="card empty" style="margin-top:32px"><h2>No degree data yet</h2><p class="muted">Log in to myUMBC in Safari, then run <code>npm run fetch</code> and refresh.</p></div>`; return; }
+  document.getElementById('updated').textContent = `Synced ${new Date(D.fetchedAt).toLocaleString()}`;
 
-  const rules = D.blocks.flatMap((b) => b.rules.map((r) => ({ ...r, block: b.title })));
-  const count = (s) => rules.filter((r) => r.status === s).length;
-  const completed = D.allClasses.filter((c) => !c.inProgress);
-  const inProg = D.allClasses.filter((c) => c.inProgress);
-  const earned = completed.reduce((s, c) => s + (Number(c.credits) || 0), 0);
+  const match = (r) => (prog === 'all' || r.program === prog) &&
+    (!q || [r.title, r.program, r.status, ...r.available, ...r.courses.map((c) => c.code)].join(' ').toLowerCase().includes(q));
+  const count = (k) => D.reqs.filter((r) => r.kind === k).length;
+  const done = D.courses.filter((c) => c.status === 'Completed'), reg = D.courses.filter((c) => c.status !== 'Completed');
 
-  $('#head').innerHTML = `
-    <h1>${esc(D.student || 'My Degree')}</h1>
-    <div class="sub">${esc([D.degree, ...D.goals].filter(Boolean).join(' · '))}${D.auditDate ? ' · Audit ' + esc(D.auditDate) : ''}</div>
-    <div class="stats">
-      <div class="stat"><b>${D.percentComplete}%</b><span>Degree complete</span></div>
-      <div class="stat"><b>${count('needed')}</b><span>Requirements left</span></div>
-      <div class="stat"><b>${count('in-progress')}</b><span>In progress</span></div>
-      <div class="stat"><b>${count('complete')}</b><span>Requirements met</span></div>
-      <div class="stat"><b>${completed.length}</b><span>Classes completed (${earned} cr)</span></div>
-      ${D.gpa ? `<div class="stat"><b>${esc(D.gpa)}</b><span>GPA</span></div>` : ''}
-    </div>
-    <div class="bar"><i style="width:${D.percentComplete}%"></i></div>`;
-
-  const tabs = [['remaining', 'Still needed'], ['all', 'All requirements'], ['completed', 'Completed classes'], ['inprogress', 'In progress']];
-  let html = `<nav>${tabs.map(([k, l]) => `<button data-v="${k}" class="${view === k ? 'on' : ''}">${l}</button>`).join('')}
-    <input type="search" placeholder="Search courses or requirements…" value="${esc(q)}"></nav>`;
-
-  const match = (t) => !q || t.toLowerCase().includes(q.toLowerCase());
-
-  if (view === 'remaining' || view === 'all') {
-    for (const b of D.blocks) {
-      const rs = b.rules.filter((r) => (view === 'all' || r.status !== 'complete') &&
-        match(r.label + ' ' + r.needed.map((n) => n.code + ' ' + n.title).join(' ') + ' ' + r.applied.map((a) => a.code + ' ' + a.title).join(' ')));
-      if (!rs.length) continue;
-      html += `<section class="block"><div class="block-h"><h2>${esc(b.title)}</h2>
-        <div style="display:flex;gap:10px;align-items:center"><span class="sub">${b.percent}%</span><div class="mini"><i style="width:${b.percent}%"></i></div></div></div><div>`;
-      for (const r of rs) {
-        const need = [r.neededClasses && `${r.neededClasses} class${r.neededClasses == 1 ? '' : 'es'}`, r.neededCredits && `${r.neededCredits} credits`].filter(Boolean).join(' / ');
-        html += `<div class="rule"><span class="pill ${r.status}">${r.status === 'complete' ? 'Complete' : r.status === 'in-progress' ? 'In progress' : 'Still needed'}</span><div>
-          <div class="label">${esc(r.label)}</div>
-          ${r.status !== 'complete' && need ? `<div class="note">Need ${esc(need)}${r.needed.length ? ' from:' : ''}</div>` : ''}
-          ${r.needed.length ? `<div class="courses">${r.needed.map((c) => courseChip(c)).join('')}</div>` : ''}
-          ${r.adviceText ? `<div class="note">${esc(r.adviceText)}</div>` : ''}
-          ${r.applied.length ? `<div class="note">${r.status === 'complete' ? 'Satisfied by' : 'Applied so far'}:</div><div class="courses">${r.applied.map((c) => courseChip(c, true)).join('')}</div>` : ''}
-        </div></div>`;
-      }
-      html += '</div></section>';
+  let body = '';
+  if (view === 'courses') {
+    const list = D.courses.filter((c) => !q || (c.code + ' ' + c.term + ' ' + c.counts.join(' ')).toLowerCase().includes(q));
+    let lastTerm = null, rows = '';
+    for (const c of list) {
+      if (c.term !== lastTerm) { rows += `<tr class="term-h"><td colspan="4">${esc(c.term || 'No term')}</td></tr>`; lastTerm = c.term; }
+      const k = c.status === 'Completed' ? 'completed' : 'registered';
+      rows += `<tr><td><b>${esc(c.code)}</b></td><td><span class="pill">${bubble(k)}${esc(c.status)}</span></td><td>${esc(c.grade || '—')}</td><td class="muted">${c.counts.map(esc).join(', ')}</td></tr>`;
     }
+    body = `<div class="card table-wrap"><table><thead><tr><th>Course</th><th>Status</th><th>Grade</th><th>Counts toward</th></tr></thead><tbody>${rows || '<tr><td colspan="4" class="muted">No matches</td></tr>'}</tbody></table></div>`;
   } else {
-    const list = (view === 'completed' ? completed : inProg).filter((c) => match(c.code + ' ' + c.title + ' ' + c.term));
-    html += `<div class="table-wrap"><table><thead><tr><th>Course</th><th>Title</th><th>Credits</th><th>Grade</th><th>Term</th></tr></thead><tbody>
-      ${list.map((c) => `<tr><td><b>${esc(c.code)}</b></td><td>${esc(c.title)}</td><td>${esc(c.credits)}</td><td>${esc(c.inProgress ? 'IP' : c.grade)}</td><td>${esc(c.term)}</td></tr>`).join('') || '<tr><td colspan="5" class="sub">None</td></tr>'}
-      </tbody></table></div>`;
+    const kinds = view === 'all' ? ['unplanned', 'planned', 'registered', 'completed'] : [view];
+    for (const k of kinds) {
+      const rs = D.reqs.filter((r) => r.kind === k && match(r));
+      if (!rs.length && view === 'all') continue;
+      body += `<div class="section-title"><h2>${LABEL[k]}</h2><span class="muted">${rs.length} requirement${rs.length === 1 ? '' : 's'}</span></div>
+        <div class="card reqs">${rs.map(reqCard).join('') || '<div class="empty muted">Nothing here 🎉</div>'}</div>`;
+    }
   }
-  $('#main').innerHTML = html;
-  document.querySelectorAll('nav button').forEach((b) => (b.onclick = () => { view = b.dataset.v; render(); }));
-  const s = $('input[type=search]');
-  s.oninput = () => { q = s.value; render(); const n = $('input[type=search]'); n.focus(); n.setSelectionRange(q.length, q.length); };
-  document.querySelectorAll('.block-h').forEach((h) => (h.onclick = () => h.nextElementSibling.classList.toggle('hidden')));
+
+  const tabs = [['unplanned', 'Still needed', count('unplanned') + count('planned')], ['registered', 'Registered', count('registered')],
+    ['completed', 'Completed', count('completed')], ['all', 'All requirements', D.reqs.length], ['courses', 'My courses', D.courses.length]];
+
+  app.innerHTML = `
+    <h1>${esc(D.student)}</h1>
+    <div class="programs">${D.majors.map((m) => `<span class="prog"><b>${esc(m.name)}</b> · ${esc(m.type)}${m.advisor ? ` · Advisor: ${esc(m.advisor)}` : ''}</span>`).join('')}</div>
+
+    <section class="card hero">
+      ${bigDonut()}
+      <div>
+        <h2>Overall Progress</h2>
+        <p class="muted" style="margin:4px 0 0;font-size:14px">Progress toward your declared majors and university requirements, including registered courses.</p>
+        <div class="legend">${COLORS.map((k) => `<div>${bubble(k)}<div><strong>${D.legend[k] ?? 0}%</strong><span>${LABEL[k] === 'Still needed' ? 'Unplanned' : LABEL[k]}</span></div></div>`).join('')}</div>
+        <div class="bars">${programBars()}</div>
+      </div>
+    </section>
+
+    <div class="stats">
+      <div class="card stat"><b>${count('unplanned') + count('planned')}</b><span>Requirements still needed</span></div>
+      <div class="card stat r"><b>${count('registered')}</b><span>Met by registered courses</span></div>
+      <div class="card stat c"><b>${count('completed')}</b><span>Requirements completed</span></div>
+      <div class="card stat c"><b>${done.length}</b><span>Courses completed</span></div>
+      <div class="card stat r"><b>${reg.length}</b><span>Courses registered</span></div>
+    </div>
+
+    <div class="controls">
+      ${tabs.map(([k, l, n]) => `<button class="tab ${view === k ? 'on' : ''}" data-v="${k}">${COLORS.includes(k) ? bubble(k) : ''}${l} <span class="n">${n}</span></button>`).join('')}
+    </div>
+    <div class="controls" style="margin-top:0">
+      ${view !== 'courses' ? `<select id="prog"><option value="all">All programs</option>${D.programs.map((p) => `<option ${p === prog ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>` : ''}
+      <input type="search" id="q" placeholder="Search courses or requirements (e.g. HIST 201)" value="${esc(qRaw)}">
+    </div>
+    ${body}
+    <footer class="muted">Copied from your myUMBC Degree page (${esc(D.updated)} at sync time). Not an official transcript. Refresh with <code>npm run fetch</code>.</footer>`;
+
+  app.querySelectorAll('.tab').forEach((b) => (b.onclick = () => { view = b.dataset.v; render(); }));
+  app.querySelectorAll('.req-h').forEach((b) => (b.onclick = () => {
+    const el = b.parentElement, id = +el.dataset.id;
+    open.has(id) ? open.delete(id) : open.add(id); el.classList.toggle('open'); b.setAttribute('aria-expanded', open.has(id));
+  }));
+  app.querySelectorAll('[data-more]').forEach((b) => (b.onclick = () => { const id = +b.dataset.more; expanded.has(id) ? expanded.delete(id) : expanded.add(id); render(); }));
+  const sel = document.getElementById('prog'); if (sel) sel.onchange = () => { prog = sel.value; render(); };
+  const s = document.getElementById('q');
+  s.oninput = () => { qRaw = s.value; q = s.value.toLowerCase().trim(); const pos = s.selectionStart; render(); const n = document.getElementById('q'); n.focus(); n.setSelectionRange(pos, pos); };
 }
 </script>
 </body>
