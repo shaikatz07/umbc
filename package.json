@@ -1,0 +1,13 @@
+{
+  "name": "umbc-degree-tracker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local site showing completed and remaining classes from UMBC Degree Works",
+  "scripts": {
+    "fetch": "node fetch.js",
+    "start": "node server.js"
+  },
+  "dependencies": {
+    
+  }
+}

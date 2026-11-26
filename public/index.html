@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Degree Tracker</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --card: #ffffff; --ink: #1d1d1f; --muted: #6b6b70; --line: #e4e2dc;
+    --done: #1f7a4d; --done-bg: #e3f3ea; --prog: #9a6b00; --prog-bg: #fbf0d6;
+    --need: #b3261e; --need-bg: #fbe5e3; --accent: #c8a200;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #141416; --card: #1e1e21; --ink: #ececee; --muted: #9a9aa1; --line: #2e2e33;
+      --done: #5fcf92; --done-bg: #183326; --prog: #f0c454; --prog-bg: #3a2f12; --need: #ff8a80; --need-bg: #3d1d1b; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 -apple-system, system-ui, "Segoe UI", sans-serif; }
+  header { background: var(--card); border-bottom: 1px solid var(--line); padding: 24px 16px; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 0 16px; }
+  h1 { margin: 0 0 4px; font-size: 26px; }
+  .sub { color: var(--muted); }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 20px 0 0; }
+  .stat { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+  .stat b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; }
+  .stat span { color: var(--muted); font-size: 13px; }
+  .bar { height: 10px; background: var(--line); border-radius: 99px; overflow: hidden; margin-top: 16px; }
+  .bar > i { display: block; height: 100%; background: var(--done); }
+  nav { display: flex; gap: 8px; margin: 20px 0; flex-wrap: wrap; }
+  nav button { border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 8px 14px; border-radius: 99px; cursor: pointer; font: inherit; }
+  nav button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  input[type=search] { flex: 1; min-width: 180px; padding: 8px 14px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; }
+  .block { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 16px; overflow: hidden; }
+  .block-h { padding: 14px 16px; display: flex; justify-content: space-between; gap: 12px; align-items: center; border-bottom: 1px solid var(--line); cursor: pointer; }
+  .block-h h2 { margin: 0; font-size: 17px; }
+  .mini { width: 120px; height: 6px; background: var(--line); border-radius: 99px; overflow: hidden; flex-shrink: 0; }
+  .mini > i { display: block; height: 100%; background: var(--done); }
+  .rule { padding: 12px 16px; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 110px 1fr; gap: 12px; }
+  .rule:last-child { border-bottom: 0; }
+  .pill { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 99px; height: fit-content; text-align: center; }
+  .complete { color: var(--done); background: var(--done-bg); }
+  .in-progress { color: var(--prog); background: var(--prog-bg); }
+  .needed { color: var(--need); background: var(--need-bg); }
+  .label { font-weight: 600; }
+  .courses { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .course { border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; font-size: 13px; }
+  .course small { color: var(--muted); }
+  .note { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); font-size: 14px; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  .table-wrap { overflow-x: auto; }
+  .empty { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 24px; }
+  code, pre { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 2px 6px; }
+  pre { padding: 12px; white-space: pre-wrap; max-height: 70vh; overflow: auto; }
+  .hidden { display: none; }
+  @media (max-width: 600px) { .rule { grid-template-columns: 1fr; } .mini { width: 70px; } }
+</style>
+</head>
+<body>
+<header><div class="wrap" id="head"><h1>Degree Tracker</h1><div class="sub">Loading…</div></div></header>
+<main class="wrap" id="main"></main>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let D, view = 'remaining', q = '';
+
+fetch('/api/data').then((r) => r.json()).then((d) => { D = d; render(); });
+
+function courseChip(c, showGrade) {
+  const meta = [c.credits && `${c.credits} cr`, showGrade && c.grade, c.term].filter(Boolean).join(' · ');
+  return `<span class="course" title="${esc(c.title)}"><b>${esc(c.code)}</b>${c.title ? ' ' + esc(c.title) : ''}${meta ? ` <small>${esc(meta)}</small>` : ''}</span>`;
+}
+
+function render() {
+  if (D.mode === 'empty' || D.mode === 'error') {
+    $('#head').innerHTML = '<h1>Degree Tracker</h1><div class="sub">No Degree Works data yet</div>';
+    $('#main').innerHTML = `<div class="empty" style="margin-top:20px"><p>Run this in the project folder, log in, and open Degree Works:</p>
+      <p><code>npm run fetch</code></p><p>Then restart with <code>npm start</code> and refresh this page.</p>
+      ${D.error ? `<p class="note">Error: ${esc(D.error)}</p>` : ''}</div>`;
+    return;
+  }
+  if (D.mode === 'snapshot') {
+    $('#head').innerHTML = '<h1>Degree Tracker</h1><div class="sub">Text snapshot (structured data wasn\'t captured)</div>';
+    $('#main').innerHTML = `<pre style="margin-top:20px">${esc(D.text)}</pre>`;
+    return;
+  }
+
+  const rules = D.blocks.flatMap((b) => b.rules.map((r) => ({ ...r, block: b.title })));
+  const count = (s) => rules.filter((r) => r.status === s).length;
+  const completed = D.allClasses.filter((c) => !c.inProgress);
+  const inProg = D.allClasses.filter((c) => c.inProgress);
+  const earned = completed.reduce((s, c) => s + (Number(c.credits) || 0), 0);
+
+  $('#head').innerHTML = `
+    <h1>${esc(D.student || 'My Degree')}</h1>
+    <div class="sub">${esc([D.degree, ...D.goals].filter(Boolean).join(' · '))}${D.auditDate ? ' · Audit ' + esc(D.auditDate) : ''}</div>
+    <div class="stats">
+      <div class="stat"><b>${D.percentComplete}%</b><span>Degree complete</span></div>
+      <div class="stat"><b>${count('needed')}</b><span>Requirements left</span></div>
+      <div class="stat"><b>${count('in-progress')}</b><span>In progress</span></div>
+      <div class="stat"><b>${count('complete')}</b><span>Requirements met</span></div>
+      <div class="stat"><b>${completed.length}</b><span>Classes completed (${earned} cr)</span></div>
+      ${D.gpa ? `<div class="stat"><b>${esc(D.gpa)}</b><span>GPA</span></div>` : ''}
+    </div>
+    <div class="bar"><i style="width:${D.percentComplete}%"></i></div>`;
+
+  const tabs = [['remaining', 'Still needed'], ['all', 'All requirements'], ['completed', 'Completed classes'], ['inprogress', 'In progress']];
+  let html = `<nav>${tabs.map(([k, l]) => `<button data-v="${k}" class="${view === k ? 'on' : ''}">${l}</button>`).join('')}
+    <input type="search" placeholder="Search courses or requirements…" value="${esc(q)}"></nav>`;
+
+  const match = (t) => !q || t.toLowerCase().includes(q.toLowerCase());
+
+  if (view === 'remaining' || view === 'all') {
+    for (const b of D.blocks) {
+      const rs = b.rules.filter((r) => (view === 'all' || r.status !== 'complete') &&
+        match(r.label + ' ' + r.needed.map((n) => n.code + ' ' + n.title).join(' ') + ' ' + r.applied.map((a) => a.code + ' ' + a.title).join(' ')));
+      if (!rs.length) continue;
+      html += `<section class="block"><div class="block-h"><h2>${esc(b.title)}</h2>
+        <div style="display:flex;gap:10px;align-items:center"><span class="sub">${b.percent}%</span><div class="mini"><i style="width:${b.percent}%"></i></div></div></div><div>`;
+      for (const r of rs) {
+        const need = [r.neededClasses && `${r.neededClasses} class${r.neededClasses == 1 ? '' : 'es'}`, r.neededCredits && `${r.neededCredits} credits`].filter(Boolean).join(' / ');
+        html += `<div class="rule"><span class="pill ${r.status}">${r.status === 'complete' ? 'Complete' : r.status === 'in-progress' ? 'In progress' : 'Still needed'}</span><div>
+          <div class="label">${esc(r.label)}</div>
+          ${r.status !== 'complete' && need ? `<div class="note">Need ${esc(need)}${r.needed.length ? ' from:' : ''}</div>` : ''}
+          ${r.needed.length ? `<div class="courses">${r.needed.map((c) => courseChip(c)).join('')}</div>` : ''}
+          ${r.adviceText ? `<div class="note">${esc(r.adviceText)}</div>` : ''}
+          ${r.applied.length ? `<div class="note">${r.status === 'complete' ? 'Satisfied by' : 'Applied so far'}:</div><div class="courses">${r.applied.map((c) => courseChip(c, true)).join('')}</div>` : ''}
+        </div></div>`;
+      }
+      html += '</div></section>';
+    }
+  } else {
+    const list = (view === 'completed' ? completed : inProg).filter((c) => match(c.code + ' ' + c.title + ' ' + c.term));
+    html += `<div class="table-wrap"><table><thead><tr><th>Course</th><th>Title</th><th>Credits</th><th>Grade</th><th>Term</th></tr></thead><tbody>
+      ${list.map((c) => `<tr><td><b>${esc(c.code)}</b></td><td>${esc(c.title)}</td><td>${esc(c.credits)}</td><td>${esc(c.inProgress ? 'IP' : c.grade)}</td><td>${esc(c.term)}</td></tr>`).join('') || '<tr><td colspan="5" class="sub">None</td></tr>'}
+      </tbody></table></div>`;
+  }
+  $('#main').innerHTML = html;
+  document.querySelectorAll('nav button').forEach((b) => (b.onclick = () => { view = b.dataset.v; render(); }));
+  const s = $('input[type=search]');
+  s.oninput = () => { q = s.value; render(); const n = $('input[type=search]'); n.focus(); n.setSelectionRange(q.length, q.length); };
+  document.querySelectorAll('.block-h').forEach((h) => (h.onclick = () => h.nextElementSibling.classList.toggle('hidden')));
+}
+</script>
+</body>
+</html>
